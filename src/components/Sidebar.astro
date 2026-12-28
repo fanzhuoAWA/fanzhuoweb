@@ -1,7 +1,6 @@
 ---
 import ProfileBar from "./sidebar/ProfileBar.astro";
 import ToolBar from "./sidebar/ToolBar.astro";
-import TOCBar from "./sidebar/TOCBar.astro";
 import SearchBar from "./sidebar/SearchBar.astro";
 import Tags from "./new-test/Tags.astro";
 
@@ -27,5 +26,4 @@ const { headings = [], showTOC = true } = Astro.props as Props;
 <ToolBar headings={headings} showTOC={showTOC} />
 <div class="md:sticky md:top-4">
   <Tags />
-  <TOCBar headings={headings} showTOC={showTOC} />
 </div>

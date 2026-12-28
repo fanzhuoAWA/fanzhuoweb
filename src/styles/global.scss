@@ -18,6 +18,15 @@ html {
   @apply scroll-smooth;
 }
 
+/* Disable the browser default root cross-fade to avoid whole-page flashing on fast navigation */
+::view-transition-group(root),
+::view-transition-image-pair(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none !important;
+  mix-blend-mode: normal !important;
+}
+
 kbd {
   @apply kbd;
 }

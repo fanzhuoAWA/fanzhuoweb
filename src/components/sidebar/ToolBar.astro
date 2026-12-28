@@ -5,17 +5,55 @@ import { t } from "@config";
 import type { TOCBarProps } from "@interfaces/data";
 
 const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
+const hasTOC = showTOC && headings.length > 0;
 ---
 
-<div
-  id="toolbar-frame"
-  class="fixed bottom-4 right-6 z-50 border border-white/20 rounded-2xl bg-base-100/80 backdrop-blur-sm shadow-lg transition-all duration-300"
->
-  <div class="flex flex-col items-end p-3">
-    <div class="flex flex-col items-end gap-2">
+<div id="toolbar-frame" class="fixed bottom-4 right-6 z-50 flex flex-col items-end gap-2">
+  {
+    hasTOC && (
+      <div
+        id="toc-panel"
+        class="hidden md:flex flex-col w-[242px] max-h-[60vh] overflow-hidden border border-white/20 rounded-2xl bg-base-100/80 backdrop-blur-sm shadow-lg"
+      >
+        <div class="px-4 pt-3 pb-2 text-sm font-medium text-base-content/70 border-b border-base-content/10">
+          {t("label.tableOfContents")}
+        </div>
+        <nav class="toc-nav relative overflow-y-auto scrollbar-none overscroll-contain p-2 max-h-[calc(60vh-2.75rem)]">
+          <div
+            id="toc-indicator"
+            class="absolute left-0 top-0 rounded-lg bg-primary/10 opacity-0 pointer-events-none"
+          />
+          <ul class="space-y-0 relative z-10">
+            {headings.map((heading) => (
+              <li>
+                <a
+                  href={`#${heading.slug}`}
+                  data-heading-slug={heading.slug}
+                  data-heading-depth={heading.depth}
+                  class={`toc-link flex items-center gap-1 py-2 px-2 rounded-lg transition-colors ${heading.depth === 1 ? "font-medium" : ""}`}
+                  style={`padding-left: ${(heading.depth - 1) * 16}px;`}
+                >
+                  <Icon
+                    name="tabler:chevron-right"
+                    class="icon-indicator shrink-0 w-4 h-4 text-primary opacity-0 transition-opacity duration-200"
+                  />
+                  <span class="link-text transition-transform duration-200">{heading.text}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    )
+  }
+
+  <div
+    class="relative border border-white/20 rounded-2xl bg-base-100/80 backdrop-blur-sm shadow-lg transition-all duration-300"
+  >
+    <div class="flex flex-col md:flex-row items-end md:items-center p-3 gap-2">
       <a
         href="/blog/tags"
-        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110"
+        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 relative z-10"
         aria-label={t("label.tagPage")}
         title={t("label.tagPage")}
       >
@@ -24,7 +62,7 @@ const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
 
       <a
         href="/blog/categories"
-        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110"
+        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 relative z-10"
         aria-label={t("label.categoryPage")}
         title={t("label.categoryPage")}
       >
@@ -33,16 +71,18 @@ const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
 
       <a
         href="/blog/archives"
-        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110"
+        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 relative z-10"
         aria-label={t("label.archivePage")}
         title={t("label.archivePage")}
       >
         <Icon name="lucide:archive" class="w-5 h-5" />
       </a>
 
-      <ThemeToggle className="sidebar-theme max-md:hidden" />
+      <div class="relative z-10 max-md:hidden">
+        <ThemeToggle className="sidebar-theme" />
+      </div>
 
-      {showTOC && headings.length > 0 && (
+      {hasTOC && (
         <button
           id="mobile-toc-button"
           class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 md:hidden"
@@ -53,22 +93,77 @@ const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
           <Icon name="lucide:list" class="w-5 h-5" />
         </button>
       )}
-    </div>
 
-    <div
-      id="scroll-to-top-wrapper"
-      style="overflow: hidden; height: 0; transition: height 0.3s ease;"
-    >
-      <button
-        id="scroll-to-top"
-        aria-label="Scroll to top"
-        class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 mt-2 opacity-0 invisible transition-all duration-300"
-      >
-        <Icon name="material-symbols:arrow-upward-rounded" class="h-5 w-5" />
-      </button>
+      <div id="scroll-to-top-wrapper">
+        <button
+          id="scroll-to-top"
+          aria-label="Scroll to top"
+          class="btn btn-circle btn-md bg-base-100 shadow-sm hover:scale-110 opacity-0 invisible transition-all duration-300"
+        >
+          <Icon name="material-symbols:arrow-upward-rounded" class="h-5 w-5" />
+        </button>
+      </div>
     </div>
   </div>
 </div>
+
+<style>
+  #scroll-to-top-wrapper {
+    overflow: hidden;
+    height: 0;
+    transition: height 0.3s ease;
+  }
+
+  #scroll-to-top-wrapper.show {
+    height: calc(3rem + 0.5rem);
+    padding-top: 0.5rem;
+  }
+
+  @media (min-width: 768px) {
+    #scroll-to-top-wrapper {
+      order: -1;
+      z-index: 0;
+      height: 3rem;
+      width: 0;
+      margin-right: -0.5rem;
+      padding-top: 0;
+      overflow: visible;
+      transition: width 0.3s ease;
+    }
+
+    #scroll-to-top-wrapper.show {
+      height: 3rem;
+      width: 3.5rem;
+      padding-top: 0;
+    }
+  }
+
+  #toc-indicator {
+    transition:
+      top 0.22s ease,
+      left 0.22s ease,
+      width 0.22s ease,
+      height 0.22s ease,
+      opacity 0.2s ease;
+  }
+
+  .toc-link:hover .link-text {
+    transform: translateX(2px);
+  }
+
+  .toc-link.active {
+    color: var(--p);
+    font-weight: 500;
+  }
+
+  .toc-link.active .icon-indicator {
+    opacity: 1;
+  }
+
+  .toc-link:hover .icon-indicator {
+    opacity: 0.5;
+  }
+</style>
 
 <script>
   document.addEventListener("astro:page-load", () => {
@@ -78,13 +173,11 @@ const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
     if (scrollButton && scrollWrapper) {
       const updateState = () => {
         if (window.scrollY > 300) {
-          scrollWrapper.style.overflow = "visible";
-          scrollWrapper.style.height = (scrollButton.offsetHeight + 8) + "px";
+          scrollWrapper.classList.add("show");
           scrollButton.classList.remove("opacity-0", "invisible");
           scrollButton.classList.add("opacity-100", "visible");
         } else {
-          scrollWrapper.style.overflow = "hidden";
-          scrollWrapper.style.height = "0";
+          scrollWrapper.classList.remove("show");
           scrollButton.classList.remove("opacity-100", "visible");
           scrollButton.classList.add("opacity-0", "invisible");
         }
@@ -101,5 +194,195 @@ const { headings = [], showTOC = true } = Astro.props as TOCBarProps;
         });
       });
     }
+
+    const tocNav = document.querySelector("#toc-panel .toc-nav") as HTMLElement;
+    const indicator = document.querySelector("#toc-panel #toc-indicator") as HTMLElement;
+    const tocLinks = Array.from(document.querySelectorAll("#toc-panel .toc-nav a")) as HTMLAnchorElement[];
+
+    if (!tocNav || !indicator || tocLinks.length === 0) return;
+
+    const headings = Array.from(
+      document.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]"),
+    ) as HTMLElement[];
+    if (headings.length === 0) return;
+
+    let activeLink: HTMLAnchorElement | null = null;
+    let disableObserverUpdates = false;
+    let ticking = false;
+
+    function isElementInViewport(el: HTMLElement, container: HTMLElement): boolean {
+      const rect = el.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+
+      return rect.top >= containerRect.top && rect.bottom <= containerRect.bottom;
+    }
+
+    function scrollTOCToActiveItem(link: HTMLElement): void {
+      if (isElementInViewport(link, tocNav)) return;
+
+      const navRect = tocNav.getBoundingClientRect();
+      const linkRect = link.getBoundingClientRect();
+      const linkTop = linkRect.top - navRect.top + tocNav.scrollTop;
+      const scrollOffset = Math.max(0, linkTop - tocNav.clientHeight / 2 + link.offsetHeight / 2);
+
+      tocNav.scrollTo({
+        top: scrollOffset,
+        behavior: "smooth",
+      });
+    }
+
+    function updateIndicator(link: HTMLAnchorElement): void {
+      const isFirst = indicator.style.opacity !== "1";
+      if (isFirst) indicator.style.transition = "none";
+
+      const navRect = tocNav.getBoundingClientRect();
+      const linkRect = link.getBoundingClientRect();
+      indicator.style.left = `${linkRect.left - navRect.left + tocNav.scrollLeft}px`;
+      indicator.style.top = `${linkRect.top - navRect.top + tocNav.scrollTop}px`;
+      indicator.style.width = `${linkRect.width}px`;
+      indicator.style.height = `${linkRect.height}px`;
+      indicator.style.opacity = "1";
+
+      if (isFirst) {
+        void indicator.offsetWidth;
+        indicator.style.transition = "";
+      }
+    }
+
+    function setActiveLink(link: HTMLAnchorElement): void {
+      if (activeLink === link) return;
+
+      if (activeLink) {
+        activeLink.classList.remove("active");
+      }
+
+      link.classList.add("active");
+      activeLink = link;
+      updateIndicator(link);
+
+      if (!isElementInViewport(link, tocNav)) {
+        scrollTOCToActiveItem(link);
+      }
+    }
+
+    function findLink(id: string): HTMLAnchorElement | null {
+      return tocNav.querySelector(
+        `a[data-heading-slug="${CSS.escape(id)}"]`,
+      ) as HTMLAnchorElement | null;
+    }
+
+    function getActiveHeading(): HTMLElement | null {
+      const offset = 100;
+      let current: HTMLElement | null = null;
+
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= offset) {
+          current = heading;
+        } else {
+          break;
+        }
+      }
+
+      return current;
+    }
+
+    function updateActiveFromScroll(): void {
+      if (disableObserverUpdates) return;
+
+      const heading = getActiveHeading();
+      const id = heading?.id;
+      if (!id) return;
+
+      const link = findLink(id);
+      if (link) setActiveLink(link);
+    }
+
+    const onScroll = (): void => {
+      if (ticking) return;
+
+      ticking = true;
+      requestAnimationFrame(() => {
+        updateActiveFromScroll();
+        ticking = false;
+      });
+    };
+
+    const onResize = (): void => {
+      if (activeLink) updateIndicator(activeLink);
+    };
+
+    function onHashChange(): void {
+      if (disableObserverUpdates) return;
+
+      const hash = window.location.hash.substring(1);
+      if (!hash) return;
+
+      disableObserverUpdates = true;
+
+      const heading = document.getElementById(hash);
+      if (heading) {
+        const tocLink = findLink(hash);
+        if (tocLink) {
+          setActiveLink(tocLink);
+        }
+      }
+
+      setTimeout(() => {
+        disableObserverUpdates = false;
+      }, 1000);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("hashchange", onHashChange);
+
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onResize);
+        window.removeEventListener("hashchange", onHashChange);
+      },
+      { once: true },
+    );
+
+    tocNav.addEventListener("click", (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const link = target.closest("a") as HTMLAnchorElement | null;
+      if (!link) return;
+
+      e.preventDefault();
+
+      const href = link.getAttribute("href") || "";
+      if (!href || !href.startsWith("#")) return;
+
+      const headingId = href.substring(1);
+      const targetHeading = document.getElementById(headingId);
+
+      if (targetHeading) {
+        disableObserverUpdates = true;
+
+        setActiveLink(link);
+
+        targetHeading.scrollIntoView({ behavior: "smooth" });
+
+        history.pushState(null, "", href);
+
+        setTimeout(() => {
+          disableObserverUpdates = false;
+        }, 1000);
+      }
+    });
+
+    setTimeout(() => {
+      const hash = window.location.hash.substring(1);
+      const initialHeading = hash ? document.getElementById(hash) : null;
+      const id = initialHeading?.id ?? headings[0]?.id;
+      const tocLink = id ? findLink(id) : null;
+
+      if (tocLink) {
+        setActiveLink(tocLink);
+      }
+    }, 200);
   });
 </script>

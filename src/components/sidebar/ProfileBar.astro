@@ -10,7 +10,7 @@ const currentPath = Astro.url.pathname;
 <Card>
   <div class="p-2 flex justify-center">
   <!-- 外层容器：大小由头像决定，但需要限制在合理范围内 -->
-  <div class="relative inline-block max-w-[250px] max-h-[250px] w-full h-auto">
+  <div class="relative inline-block max-w-[250px] max-h-[250px] w-full h-auto" transition:persist="profile-avatar">
     <!-- 底层：原始头像 -->
     <Image
       class="w-full h-auto rounded-full"
