@@ -50,15 +50,36 @@ const { envId, path } = Astro.props;
 
 <!-- 内联脚本处理初始化 -->
 <script is:inline>
-  // 全局变量存储重试次数
-  window.twikooRetryCount = 0;
-  window.maxRetries = 20; // 最大重试次数
+  const TWIKOO_SRC = 'https://cdn.jsdelivr.net/npm/twikoo@1.7.11/dist/twikoo.min.js';
+  const MAX_WAIT_RETRIES = 50;
+  const MAX_INIT_RETRIES = 5;
+  window.twikooWaitRetryCount = 0;
+  window.twikooInitRetryCount = 0;
+  window.twikooReloadCount = 0;
+
+  function isTwikooReady() {
+    return typeof window.twikoo !== 'undefined' && typeof window.twikoo.init === 'function';
+  }
+
+  function reloadTwikooScript() {
+    document.querySelectorAll('script[src*="twikoo.min.js"]').forEach((s) => s.remove());
+    const script = document.createElement('script');
+    script.src = `${TWIKOO_SRC}?t=${Date.now()}`;
+    script.defer = true;
+    script.dataset.twikooReload = 'true';
+    document.head.appendChild(script);
+  }
 
   function waitForTwikoo(callback, retryCount = 0) {
-    if (typeof window.twikoo !== 'undefined') {
+    if (isTwikooReady()) {
       callback();
-    } else if (retryCount < window.maxRetries) {
+    } else if (retryCount < MAX_WAIT_RETRIES) {
       setTimeout(() => waitForTwikoo(callback, retryCount + 1), 200);
+    } else if (window.twikooReloadCount < 2) {
+      window.twikooReloadCount += 1;
+      console.warn('Twikoo not ready, reloading script...');
+      reloadTwikooScript();
+      waitForTwikoo(callback, 0);
     } else {
       console.error('Twikoo failed to load after maximum retries');
       showErrorMessage();
@@ -132,10 +153,15 @@ const { envId, path } = Astro.props;
       return;
     }
 
+    if (!isTwikooReady()) {
+      scheduleInitRetry();
+      return;
+    }
+
     try {
       // 清理容器
       container.innerHTML = '';
-      
+
       // 初始化 Twikoo
       window.twikoo.init({
         envId: envId,
@@ -144,7 +170,9 @@ const { envId, path } = Astro.props;
         lang: 'zh-CN',
         onCommentLoaded: renderCommentMarkdown
       });
-      
+
+      window.twikooInitRetryCount = 0;
+      window.twikooReloadCount = 0;
       setupOwOFix();
       console.log('Twikoo initialized successfully');
 
@@ -153,22 +181,38 @@ const { envId, path } = Astro.props;
       mo.observe(document.getElementById('twikoo'), { childList: true, subtree: true });
     } catch (error) {
       console.error('Failed to initialize Twikoo:', error);
+      scheduleInitRetry();
+    }
+  }
+
+  function scheduleInitRetry() {
+    const container = document.getElementById('twikoo');
+    if (!container) return;
+
+    if (window.twikooInitRetryCount >= MAX_INIT_RETRIES) {
       container.innerHTML = `
         <div class="text-center py-8 text-red-500">
           <p>评论系统初始化失败</p>
-          <p class="text-sm mt-1">${error.message}</p>
           <button onclick="location.reload()" class="btn btn-primary btn-sm mt-2">
             重新加载
           </button>
         </div>
       `;
+      return;
     }
+
+    window.twikooInitRetryCount += 1;
+    const delay = 700 * window.twikooInitRetryCount;
+
+    if (!isTwikooReady()) {
+      reloadTwikooScript();
+    }
+
+    window.twikooWaitRetryCount = 0;
+    setTimeout(() => waitForTwikoo(initializeTwikoo), delay);
   }
 
   function handlePageInit() {
-    // 重置重试计数
-    window.twikooRetryCount = 0;
-    
     // 等待 Twikoo 脚本加载完成后初始化
     waitForTwikoo(initializeTwikoo);
   }
@@ -183,6 +227,9 @@ const { envId, path } = Astro.props;
 
   // Astro ViewTransitions 支持
   document.addEventListener('astro:after-swap', () => {
+    window.twikooWaitRetryCount = 0;
+    window.twikooInitRetryCount = 0;
+    window.twikooReloadCount = 0;
     console.log('Page swapped, reinitializing Twikoo');
     setTimeout(handlePageInit, 150);
   });
