@@ -22,13 +22,14 @@ const { envId, path } = Astro.props;
   }
 </style>
 
-<div class="mt-8">
+<div
+  class="mt-8"
+  data-twikoo-config="true"
+  data-env-id={envId}
+  data-path={path || 'auto'}
+>
   <h2 class="frosti-heading !text-lg mb-4">评论</h2>
-  <div 
-    id="twikoo"
-    data-env-id={envId}
-    data-path={path || 'auto'}
-  >
+  <div id="twikoo">
     <div class="flex items-center justify-center py-8 text-base-content/60">
       <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mr-2"></div>
       正在加载评论...
@@ -50,6 +51,7 @@ const { envId, path } = Astro.props;
 
 <!-- 内联脚本处理初始化 -->
 <script is:inline>
+  (function () {
   const TWIKOO_SRC = 'https://cdn.jsdelivr.net/npm/twikoo@1.7.11/dist/twikoo.min.js';
   const MAX_WAIT_RETRIES = 50;
   const MAX_INIT_RETRIES = 5;
@@ -71,10 +73,11 @@ const { envId, path } = Astro.props;
   }
 
   function waitForTwikoo(callback, retryCount = 0) {
+    clearTimeout(window.__twikooWaitTimer);
     if (isTwikooReady()) {
       callback();
     } else if (retryCount < MAX_WAIT_RETRIES) {
-      setTimeout(() => waitForTwikoo(callback, retryCount + 1), 200);
+      window.__twikooWaitTimer = setTimeout(() => waitForTwikoo(callback, retryCount + 1), 200);
     } else if (window.twikooReloadCount < 2) {
       window.twikooReloadCount += 1;
       console.warn('Twikoo not ready, reloading script...');
@@ -138,15 +141,21 @@ const { envId, path } = Astro.props;
 
   function initializeTwikoo() {
     const container = document.getElementById('twikoo');
-    
+
     if (!container) {
       console.warn('Twikoo container (#twikoo) not found');
       return;
     }
 
-    const envId = container.getAttribute('data-env-id');
-    const path = container.getAttribute('data-path');
-    
+    const currentKey = location.pathname + location.search;
+    if (window.__twikooInitKey === currentKey) {
+      return;
+    }
+
+    const config = container.closest('[data-twikoo-config="true"]') || container;
+    const envId = config.getAttribute('data-env-id') || container.getAttribute('data-env-id');
+    const path = config.getAttribute('data-path') || container.getAttribute('data-path');
+
     if (!envId) {
       console.error('Twikoo envId not provided');
       container.innerHTML = '<div class="text-center py-8 text-red-500">评论系统配置错误</div>';
@@ -157,6 +166,8 @@ const { envId, path } = Astro.props;
       scheduleInitRetry();
       return;
     }
+
+    window.__twikooInitKey = currentKey;
 
     try {
       // 清理容器
@@ -180,6 +191,7 @@ const { envId, path } = Astro.props;
       const mo = new MutationObserver(() => renderCommentMarkdown());
       mo.observe(document.getElementById('twikoo'), { childList: true, subtree: true });
     } catch (error) {
+      window.__twikooInitKey = null;
       console.error('Failed to initialize Twikoo:', error);
       scheduleInitRetry();
     }
@@ -209,7 +221,7 @@ const { envId, path } = Astro.props;
     }
 
     window.twikooWaitRetryCount = 0;
-    setTimeout(() => waitForTwikoo(initializeTwikoo), delay);
+    window.__twikooInitTimer = setTimeout(() => waitForTwikoo(initializeTwikoo), delay);
   }
 
   function handlePageInit() {
@@ -217,33 +229,43 @@ const { envId, path } = Astro.props;
     waitForTwikoo(initializeTwikoo);
   }
 
-  // 首次加载处理
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', handlePageInit);
-  } else {
-    // DOM 已经准备就绪，延迟一点执行以确保所有脚本都加载完成
-    setTimeout(handlePageInit, 100);
-  }
+  if (!window.__twikooBound) {
+    window.__twikooBound = true;
 
-  // Astro ViewTransitions 支持
-  document.addEventListener('astro:after-swap', () => {
-    window.twikooWaitRetryCount = 0;
-    window.twikooInitRetryCount = 0;
-    window.twikooReloadCount = 0;
-    console.log('Page swapped, reinitializing Twikoo');
-    setTimeout(handlePageInit, 150);
-  });
-
-  // 页面可见性变化处理（可选）
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      const container = document.getElementById('twikoo');
-      if (container && container.children.length === 0) {
-        console.log('Page became visible, checking Twikoo');
-        setTimeout(handlePageInit, 100);
-      }
+    // 首次加载处理
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', handlePageInit);
+    } else {
+      // DOM 已经准备就绪，延迟一点执行以确保所有脚本都加载完成
+      window.__twikooInitTimer = setTimeout(handlePageInit, 100);
     }
-  });
+
+    // Astro ViewTransitions 支持
+    document.addEventListener('astro:after-swap', () => {
+      clearTimeout(window.__twikooWaitTimer);
+      clearTimeout(window.__twikooInitTimer);
+      window.twikooWaitRetryCount = 0;
+      window.twikooInitRetryCount = 0;
+      window.twikooReloadCount = 0;
+      window.__twikooInitKey = null;
+      console.log('Page swapped, reinitializing Twikoo');
+      window.__twikooInitTimer = setTimeout(handlePageInit, 150);
+    });
+
+    // 页面可见性变化处理（可选）
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        const container = document.getElementById('twikoo');
+        const currentKey = location.pathname + location.search;
+        if (container && container.children.length === 0 && window.__twikooInitKey !== currentKey) {
+          console.log('Page became visible, checking Twikoo');
+          clearTimeout(window.__twikooWaitTimer);
+          window.__twikooInitTimer = setTimeout(handlePageInit, 100);
+        }
+      }
+    });
+  }
+  })();
 </script>
 
 <style is:global>
